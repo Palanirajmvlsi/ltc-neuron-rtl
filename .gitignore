@@ -1,0 +1,16 @@
+*.jou
+*.log
+*.str
+.Xil/
+Lnn.cache/
+Lnn.hw/
+Lnn.ip_user_files/
+Lnn.runs/
+Lnn.sim/
+*.zip
+__pycache__/
+.venv/
+xsim.dir/
+*.pb
+*.wdb
+*.dcp
