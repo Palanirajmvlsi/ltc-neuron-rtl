@@ -14,3 +14,4 @@ xsim.dir/
 *.pb
 *.wdb
 *.dcp
+!results/**

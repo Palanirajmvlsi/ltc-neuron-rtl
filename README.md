@@ -2,6 +2,12 @@
 
 **Event-Driven Liquid Time-Constant (LTC) Neuromorphic Hardware IP**
 
+![RTL](https://img.shields.io/badge/RTL-SystemVerilog-blue?style=flat-square)
+![Arithmetic](https://img.shields.io/badge/Arithmetic-Q8.8%20Fixed--Point-informational?style=flat-square)
+![FPGA](https://img.shields.io/badge/Target-Spartan--7%20XC7S50-red?style=flat-square)
+![Verification](https://img.shields.io/badge/XSim%20vs%20Python-260%20Steps%20%7C%200%20Mismatches-brightgreen?style=flat-square)
+![Maturity](https://img.shields.io/badge/Maturity-TRL%203%20Verified-orange?style=flat-square)
+
 - **Author:** Palaniraj M ([mpalaniraj.vlsi2024@citchennai.net](mailto:mpalaniraj.vlsi2024@citchennai.net))
 - **Affiliation:** B.E. Electronics Engineering (VLSI Design & Technology), Chennai Institute of Technology
 - **Maturity Level:** **TRL 3** (Experimental Proof of Concept — behavioral simulation and post-implementation FPGA reports verified; live on-board silicon testing and multi-neuron v3 scaling planned next)
@@ -15,6 +21,17 @@
 ---
 
 ## Architecture (v2 Frozen Baseline)
+
+```mermaid
+flowchart LR
+    IN["x_in (Q8.8) + step_en"] --> IDLE["S_IDLE: Latch input"]
+    IDLE --> PRE["S_PRE_ACT: z = sat16((Wx*x + Wi*I) >>> 8 + b)"]
+    PRE --> NL["S_NONLINEAR: 256-entry sigmoid_lut (0 BRAM)"]
+    NL --> DYN["S_DYNAMICS: dx/dt = sat16((f*A - (1/tau + f)*x) >>> 8)"]
+    DYN --> UPD["S_UPDATE: x_next = sat16((dx/dt*dt + x*256) >>> 8)"]
+    UPD --> OUT["x_state (Q8.8) + step_done"]
+    UPD -.->|feedback x_reg| PRE
+```
 
 - **Language:** Hand-coded SystemVerilog RTL (`Lnn.srcs/sources_1/new/ltc_neuron_core.sv`, `Lnn.srcs/sources_1/new/sigmoid_lut.sv`)
 - **Datapath:** 5-cycle Finite State Machine (`S_IDLE` → `S_PRE_ACT` → `S_NONLINEAR` → `S_DYNAMICS` → `S_UPDATE`)
@@ -57,26 +74,44 @@
 
 ---
 
+## Verified Results & Reports
+
+All raw verification logs and Vivado 2023.1 `impl_1` post-implementation reports for the v2 baseline are archived in [`results/`](results/):
+
+### Simulation Logs (260-Step Bit-Exact Verification)
+- **Python Golden Reference Output (260 steps):** [results/simulation/python_ref_v2_260steps.log](results/simulation/python_ref_v2_260steps.log)
+- **Vivado XSim RTL Simulation Transcript (260 steps):** [results/simulation/xsim_rtl_v2_260steps.log](results/simulation/xsim_rtl_v2_260steps.log)
+
+### Vivado `impl_1` Post-Implementation Reports (`XC7S50`)
+- **Placed Utilization Report (`113` LUTs, `70` FFs, `2` DSP48E1, `0` BRAM):** [results/implementation/ltc_neuron_core_utilization_placed.rpt](results/implementation/ltc_neuron_core_utilization_placed.rpt)
+- **Routed Timing Summary Report (`+1.367 ns` WNS @ 100 MHz, `115.83 MHz` Fmax):** [results/implementation/ltc_neuron_core_timing_summary_routed.rpt](results/implementation/ltc_neuron_core_timing_summary_routed.rpt)
+- **Routed Power Report (`0.123 W` Total On-Chip Power):** [results/implementation/ltc_neuron_core_power_routed.rpt](results/implementation/ltc_neuron_core_power_routed.rpt)
+
+---
+
 ## Repository Structure
 
 ```text
 Lnn/
-├── Lnn.xpr                          # Vivado 2023.1 project file
+├── Lnn.xpr                              # Vivado 2023.1 project file
 ├── Lnn.srcs/
 │   ├── sources_1/new/
-│   │   ├── ltc_neuron_core.sv       # v2 LTC neuron RTL core (5-cycle FSM + sat16)
-│   │   └── sigmoid_lut.sv           # Synchronous 256-entry distributed-LUT sigmoid ROM
+│   │   ├── ltc_neuron_core.sv           # v2 LTC neuron RTL core (5-cycle FSM + sat16)
+│   │   └── sigmoid_lut.sv               # Synchronous 256-entry distributed-LUT sigmoid ROM
 │   ├── sim_1/new/
-│   │   ├── tb_ltc_neuron_core.sv    # v1 testbench
-│   │   └── tb_ltc_neuron_core_v2.sv # v2 260-step verification testbench
+│   │   ├── tb_ltc_neuron_core.sv        # v1 testbench
+│   │   └── tb_ltc_neuron_core_v2.sv     # v2 260-step verification testbench
 │   └── constrs_1/new/
-│       └── arty_s7_constraints.xdc  # Arty S7-50 timing/pin constraints
-├── ltc_ref_model.py                 # v1 Python reference model
-├── ltc_ref_model_v2.py              # v2 Python golden reference model (260-step suite)
-├── rerun_impl.tcl                   # Vivado implementation script
-├── submission_bundle/               # Frozen v1 sources & Vivado reports
-├── submission_bundle_v2/            # Frozen v2 sources & Vivado reports
-└── v1_backup/                       # Archived v1 RTL & testbench
+│       └── arty_s7_constraints.xdc      # Arty S7-50 timing/pin constraints
+├── results/
+│   ├── simulation/                      # Verified 260-step Python & XSim logs
+│   └── implementation/                  # Vivado impl_1 utilization, timing, and power reports
+├── ltc_ref_model.py                     # v1 Python reference model
+├── ltc_ref_model_v2.py                  # v2 Python golden reference model (260-step suite)
+├── rerun_impl.tcl                       # Vivado implementation script
+├── submission_bundle/                   # Frozen v1 sources & Vivado reports
+├── submission_bundle_v2/                # Frozen v2 sources & Vivado reports
+└── v1_backup/                           # Archived v1 RTL & testbench
 ```
 
 ---
